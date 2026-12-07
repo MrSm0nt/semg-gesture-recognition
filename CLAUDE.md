@@ -18,8 +18,8 @@ The original notebooks fed the label column ("Etiquetas") into the scaler and PC
 
 ## Environment
 
-- **ENVY** (Ubuntu, 8 GB RAM): holds the data, runs loading/preprocessing/feature extraction. Long jobs run in `tmux`.
-- **Mac** (Apple Silicon, 16 GB RAM): trains and evaluates models on the Parquet features, copied over with `rsync`.
+- **ENVY** (Ubuntu, 8 GB RAM): holds the data on its internal SSD (the external HDD is not used), runs loading/preprocessing/feature extraction. Long jobs run in `tmux`.
+- **Mac** (Apple Silicon, 16 GB RAM): trains and evaluates models on the Parquet features, copied over with `rsync`. The repo is cloned there only when training starts.
 - Python 3.14, managed with **uv**: `uv add <pkg>`, `uv run <script>`, `uv sync`. Never use `pip install`.
 - Data location comes from `SEMG_DATA_DIR` in a `.env` file (never hardcoded, never committed). On the ENVY: `~/data`.
   - `grabmyo/`: raw PhysioNet download, read-only
@@ -47,6 +47,8 @@ The original notebooks fed the label column ("Etiquetas") into the scaler and PC
 - `src/` layout package: `src/semg_gesture_recognition/`
 - Planned modules: `integrity`, `loader`, `preprocessing`, `features`, `evaluation`
 - `pathlib.Path` everywhere, type hints, small functions that can be tested
+- Input paths must already exist (fail with a clear error that names the path); output folders get created (`mkdir(parents=True, exist_ok=True)`)
+- Imports grouped: standard library, blank line, third-party
 - Feature output: Parquet, one row per sample unit, keeping `session`, `subject`, `gesture`, `trial` (and `channel` or window index where relevant) as columns
 - Libraries: wfdb, numpy, scipy, pandas, pyarrow, scikit-learn, antropy, nolds
 
