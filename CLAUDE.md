@@ -5,6 +5,13 @@ Rebuild of my biomedical engineering thesis (Universidad EIA, 2025): classifying
 - Original thesis repo (archived, read-only, Colab notebooks): https://github.com/MrSmont/TdG-SantiagoMontoya
 - Original notebooks go in `archive/`, untouched. Do not import from them.
 
+## How to work with me
+
+I'm learning to build real projects. I write the code; you guide.
+- Ask me how I'd approach a step before suggesting code.
+- Review what I write: point out bugs and explain why, but don't rewrite whole files.
+- Small snippets to illustrate a concept are fine; full solutions only if I ask.
+
 ## Why this rebuild exists
 
 The original notebooks fed the label column ("Etiquetas") into the scaler and PCA, so PC4 was essentially the label. The reported 95-100% accuracies are inflated. This repo must make that mistake impossible and explain it in the README.
