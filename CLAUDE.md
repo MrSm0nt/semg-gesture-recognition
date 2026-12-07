@@ -14,8 +14,12 @@ The original notebooks fed the label column ("Etiquetas") into the scaler and PC
 - **ENVY** (Ubuntu, 8 GB RAM): holds the data, runs loading/preprocessing/feature extraction. Long jobs run in `tmux`.
 - **Mac** (Apple Silicon, 16 GB RAM): trains and evaluates models on the Parquet features, copied over with `rsync`.
 - Python 3.14, managed with **uv**: `uv add <pkg>`, `uv run <script>`, `uv sync`. Never use `pip install`.
-- Data location comes from `SEMG_DATA_DIR` in a `.env` file (never hardcoded, never committed). On the ENVY: `~/data/grabmyo`.
+- Data location comes from `SEMG_DATA_DIR` in a `.env` file (never hardcoded, never committed). On the ENVY: `~/data`.
+  - `grabmyo/`: raw PhysioNet download, read-only
+  - `reports/`, `features/`, `models/`, `results/`: generated output, next to the raw data, never inside it
+  - Build these paths in `config.py`, not in each script.
 - Code and data stay separate: no data, Parquet, or `.env` files in git.
+
 
 ## Dataset: GRABMyo 1.1.0 (PhysioNet)
 
