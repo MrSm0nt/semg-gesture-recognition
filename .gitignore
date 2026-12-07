@@ -1,0 +1,36 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# secrets / local config
+.env
+*.pem
+*.key
+id_*
+!.env.example
+
+# data & artifacts (data lives in SEMG_DATA_DIR, outside the repo)
+data/
+*.parquet
+*.csv
+*.dat
+*.hea
+*.npy
+*.npz
+models/
+*.pt
+*.pkl
+*.joblib
+results/
+
+# notebooks & editor
+.ipynb_checkpoints/
+.DS_Store
+.vscode/

@@ -1,0 +1,67 @@
+# semg-gesture-recognition
+
+Rebuild of my biomedical engineering thesis (Universidad EIA, 2025): classifying hand gestures from surface EMG (sEMG) with machine learning. The goal is a clean, reproducible, leak-free portfolio repo with honest results.
+
+- Original thesis repo (archived, read-only, Colab notebooks): https://github.com/MrSmont/TdG-SantiagoMontoya
+- Original notebooks go in `archive/`, untouched. Do not import from them.
+
+## Why this rebuild exists
+
+The original notebooks fed the label column ("Etiquetas") into the scaler and PCA, so PC4 was essentially the label. The reported 95-100% accuracies are inflated. This repo must make that mistake impossible and explain it in the README.
+
+## Environment
+
+- **ENVY** (Ubuntu, 8 GB RAM): holds the data, runs loading/preprocessing/feature extraction. Long jobs run in `tmux`.
+- **Mac** (Apple Silicon, 16 GB RAM): trains and evaluates models on the Parquet features, copied over with `rsync`.
+- Python 3.14, managed with **uv**: `uv add <pkg>`, `uv run <script>`, `uv sync`. Never use `pip install`.
+- Data location comes from `SEMG_DATA_DIR` in a `.env` file (never hardcoded, never committed). On the ENVY: `~/data/grabmyo`.
+- Code and data stay separate: no data, Parquet, or `.env` files in git.
+
+## Dataset: GRABMyo 1.1.0 (PhysioNet)
+
+- Layout: `Session{1-3}/session{s}_participant{p}/session{s}_participant{p}_gesture{g}_trial{t}.{hea,dat}`
+- 43 participants x 3 sessions x 17 gestures x 7 trials = **15,351 records**
+- WFDB, format 16, **32 channels, 2048 Hz, 10,240 samples (5 s)**; every complete `.dat` is 655,360 bytes
+- Channel names in the headers: `F*` = forearm, `W*` = wrist. Confirm from the headers which channels are unused before using them.
+- This project uses forearm + wrist channels.
+- Gesture names: `MotionSequence.txt`, gestures 1-17 (17 = Rest)
+- `RECORDS` lists every record twice and its last line has no trailing newline. The loader must dedupe it, or discover records with `glob` instead of reading `RECORDS`.
+- `grabmyo_feature_extraction.m` is the dataset authors' MATLAB feature extraction. Use it as a reference to validate our Python features (no MATLAB license available, so port and compare).
+- Known gap: about 45 files (`.hea` and/or `.dat`) were not downloaded. `integrity.py` finds them and writes their URLs so they can be fetched with:
+  `wget -c -x -nH --cut-dirs=3 -P ~/data/grabmyo -i missing_urls.txt`
+  Test it with one URL first and confirm the file lands next to its siblings in the same `Session*/session*_participant*/` folder.
+
+## Code conventions
+
+- `src/` layout package: `src/semg_gesture_recognition/`
+- Planned modules: `integrity`, `loader`, `preprocessing`, `features`, `evaluation`
+- `pathlib.Path` everywhere, type hints, small functions that can be tested
+- Feature output: Parquet, one row per sample unit, keeping `session`, `subject`, `gesture`, `trial` (and `channel` or window index where relevant) as columns
+- Libraries: wfdb, numpy, scipy, pandas, pyarrow, scikit-learn, antropy, nolds
+
+## Evaluation rules (non-negotiable)
+
+- Everything that learns from data (scalers, PCA, feature selection, models) lives inside an sklearn `Pipeline` and is fit on the training split only.
+- Splits are by trial, session or subject, never by random rows from the same recording.
+- Main result: **cross-subject**, leave-one-subject-out (`LeaveOneGroupOut`, groups = subject). Report mean ± std across subjects. Use `GroupKFold(5)` by subject while developing; full LOSO only for final numbers.
+- Within-session results are a baseline only, never the headline.
+- Hyperparameters are tuned with nested CV inside the training subjects; the test subject never influences any choice.
+- Windowing happens after splitting; windows from one record never appear in both train and test.
+- Labels never enter any feature transform.
+- Report which split strategy every number comes from.
+
+## Testing
+
+- pytest
+- Feature functions are tested on synthetic signals with known answers (e.g. RMS of a sine wave)
+- Where possible, compare features against the MATLAB reference on the same record
+
+## Open design questions
+
+- Short windows vs one feature vector per trial
+- Are approximate entropy and Lyapunov exponent too slow? Time them on one participant first.
+- Include Rest (gesture 17) as a class or not
+
+## Progress
+
+Track status and next steps in `docs/progress.md`, not here.
