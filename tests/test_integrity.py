@@ -1,64 +1,61 @@
-
-import itertools
 from pathlib import Path
-from semg_gesture_recognition.integrity import check_record,expected_records, DAT_SIZE
+
+from semg_gesture_recognition.integrity import DAT_SIZE, check_record, expected_records
+
+STEM = "Session1/session1_participant1/session1_participant1_gesture1_trial1"
+
+
+def make_record(raw_dir: Path, stem: str = STEM) -> tuple[Path, Path]:
+    """Write a valid .hea and .dat for `stem` under raw_dir; return (hea_path, dat_path)."""
+    hea_path = raw_dir / f"{stem}.hea"
+    dat_path = raw_dir / f"{stem}.dat"
+    hea_path.parent.mkdir(parents=True, exist_ok=True)
+    hea_path.write_text(f"{Path(stem).name} 32 2048 10240\n")
+    dat_path.write_bytes(b"\x00" * DAT_SIZE)
+    return hea_path, dat_path
 
 
 def test_check_record(tmp_path: Path):
-    stem = "Session1/session1_participant1/session1_participant1_gesture1_trial1"
-    test_file=tmp_path / f"{stem}.dat"
-    test_file.parent.mkdir(parents=True, exist_ok=True)
-    (tmp_path / f"{stem}.hea").write_text(f"{stem} 32 2048 10240\n")
-    test_file.write_bytes(b"\x00" * DAT_SIZE)
+    make_record(tmp_path)
 
-    problems = check_record(tmp_path, stem)
+    problems = check_record(tmp_path, STEM)
     assert problems == [], f"Expected no problems, but got: {problems}"
 
 
 def test_expected_records():
-    records= expected_records()
+    records = expected_records()
     assert len(records) == 15_351
-    assert records[0] == (1,1,1,1)
-    assert records[-1] == (3,43,17,7)
+    assert records[0] == (1, 1, 1, 1)
+    assert records[-1] == (3, 43, 17, 7)
 
 
 def test_missing_hea(tmp_path: Path):
-    stem = "Session1/session1_participant1/session1_participant1_gesture1_trial1"
-    test_file=tmp_path / f"{stem}.dat"
-    test_file.parent.mkdir(parents=True, exist_ok=True)
-    test_file.write_bytes(b"\x00" * DAT_SIZE)
+    hea_path, _ = make_record(tmp_path)
+    hea_path.unlink()
 
-    problems = check_record(tmp_path, stem)
-    assert problems == ['missing_hea'], f"Expected missing .hea file problem, but got: {problems}"
+    problems = check_record(tmp_path, STEM)
+    assert problems == ["missing_hea"], f"Expected missing .hea file problem, but got: {problems}"
+
 
 def test_missing_dat(tmp_path: Path):
-    stem = "Session1/session1_participant1/session1_participant1_gesture1_trial1"
-    test_file=tmp_path / f"{stem}.hea"
-    test_file.parent.mkdir(parents=True, exist_ok=True)
-    test_file.write_text(f"{stem} 32 2048 10240\n")
+    _, dat_path = make_record(tmp_path)
+    dat_path.unlink()
 
-    problems = check_record(tmp_path, stem)
-    assert problems == ['missing_dat'], f"Expected missing .dat file problem, but got: {problems}"
+    problems = check_record(tmp_path, STEM)
+    assert problems == ["missing_dat"], f"Expected missing .dat file problem, but got: {problems}"
+
 
 def test_short_header(tmp_path: Path):
-    stem = "Session1/session1_participant1/session1_participant1_gesture1_trial1"
-    test_file=tmp_path / f"{stem}.hea"
-    test_file.parent.mkdir(parents=True, exist_ok=True)
-    test_file.write_text(f"{stem} 32 2048\n")  # Missing one value
-    (tmp_path / f"{stem}.dat").write_bytes(b"\x00" * DAT_SIZE)
+    hea_path, _ = make_record(tmp_path)
+    hea_path.write_text(f"{Path(STEM).name} 32 2048\n")  # missing n_samples
 
-    problems = check_record(tmp_path, stem)
-    assert problems == ['bad_header'], f"Expected short header problem, but got: {problems}"
-    
+    problems = check_record(tmp_path, STEM)
+    assert problems == ["bad_header"], f"Expected short header problem, but got: {problems}"
+
 
 def test_wrong_size(tmp_path: Path):
-    stem = "Session1/session1_participant1/session1_participant1_gesture1_trial1"
-    test_file=tmp_path / f"{stem}.hea"
-    test_file.parent.mkdir(parents=True, exist_ok=True)
-    test_file.write_text(f"{stem} 32 2048 10240\n")
-    (tmp_path / f"{stem}.dat").write_bytes(b"\x00" * (DAT_SIZE - 1))
+    _, dat_path = make_record(tmp_path)
+    dat_path.write_bytes(b"\x00" * (DAT_SIZE - 1))
 
-    problems = check_record(tmp_path, stem)
-    assert problems == ['wrong_size'], f"Expected wrong size problem, but got: {problems}"
-    
-
+    problems = check_record(tmp_path, STEM)
+    assert problems == ["wrong_size"], f"Expected wrong size problem, but got: {problems}"
