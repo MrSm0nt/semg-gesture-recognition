@@ -2,7 +2,7 @@
 
 Status log for the rebuild. Newest first. Conventions and rules live in `CLAUDE.md`; this file is only "where are we and what's next".
 
-## Current focus: `integrity.py` (2026-12-07)
+## Current focus: tests + script for `integrity.py` (2026-12-09)
 
 ### Done
 - ENVY: key-only SSH, VS Code Remote-SSH, tmux, uv 0.13, Python 3.14
@@ -14,12 +14,18 @@ Status log for the rebuild. Newest first. Conventions and rules live in `CLAUDE.
 - Dependencies: `wfdb`, `pandas`, `python-dotenv`; dev: `pytest`
 - `config.py` (`9b8677f`): `get_data_dir()`, `raw_dir()`, `reports_dir()`. Inputs must exist (error names the path), outputs are created. Tested: normal run, blank `SEMG_DATA_DIR`, typo'd path, missing `grabmyo/`.
 
-### Next: `integrity.py` (outline agreed, not started)
-Functions: `expected_records()` (`itertools.product` → 15,351 tuples), `record_stem()`, `check_record()` (problems: `missing_hea`, `missing_dat`, `wrong_size`, `bad_header`), `find_problems()` → DataFrame, `missing_urls()`.
-Tests in `tests/test_integrity.py` (count, stem format, missing files, wrong size; use `tmp_path`).
-Script `scripts/check_integrity.py` writes `reports/integrity/problems.csv` and `missing_urls.txt`, then prints a summary.
-Order: `expected_records` + `record_stem` + 2 tests → `check_record` + 2 tests → `find_problems`, `missing_urls`, script → run on real data.
-Open: check whether PhysioNet's `SHA256SUMS.txt` is in `~/data/grabmyo` (optional full checksum check later).
+- `integrity.py` (`0e168d7`, 2026-12-09): `expected_records()`, `record_stem()`, `check_record()` (problems: `missing_hea`, `missing_dat`, `wrong_size`, `bad_header`), `header_ok()` (first header line must read `<name> 32 2048 10240`; confirmed against a real record), `find_problems()` → DataFrame, `missing_urls()`. `missing_urls()` maps each problem to the file to fetch again with `PROBLEM_TO_EXT` (`bad_header` → `.hea`, `wrong_size` → `.dat`) and dedupes. Checked by hand in the REPL; no tests yet.
+
+### Next: tests + script for `integrity.py`
+- Tests in `tests/test_integrity.py`: count (15,351), stem format, missing files, wrong size (use `tmp_path`), `missing_urls()` on a hand-built DataFrame (one URL per problem type, right extension, deduped).
+- Script `scripts/check_integrity.py` writes `reports/integrity/problems.csv` and `missing_urls.txt`, then prints a summary. Then run it on the real data.
+- Small cleanups: loop body in `missing_urls()` is indented 5 spaces (should be 4).
+
+### Open questions for `integrity.py`
+- `find_problems()` doesn't check that `raw_dir` exists (`config.raw_dir()` does). A wrong path would report the whole dataset as missing.
+- `header_ok()` raises `IndexError` if the first line has fewer than 4 fields; it could also check that `fields[0]` matches the stem.
+- `wget -c` only resumes files that are too short. Decide whether to delete `wrong_size` files before fetching them again.
+- `SHA256SUMS.txt` **is** in `~/data/grabmyo`: a full checksum check against it is possible later (optional).
 
 ### After that
 1. Copy the original thesis notebooks into `archive/`; find the cell where `Etiquetas` goes into the scaler/PCA (quote it in the README)
