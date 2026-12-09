@@ -8,10 +8,10 @@ import pandas as pd
 
 BASE_URL = "https://physionet.org/files/grabmyo/1.1.0/"
 PROBLEM_TO_EXT = {
-        "missing_hea": ".hea",
-        "missing_dat": ".dat",
-        "wrong_size": ".dat",
-        "bad_header": ".hea",
+    "missing_hea": ".hea",
+    "missing_dat": ".dat",
+    "wrong_size": ".dat",
+    "bad_header": ".hea",
 }
 SESSIONS = range(1, 4)
 PARTICIPANTS = range(1, 44)
@@ -59,11 +59,15 @@ def header_ok(hea_path: Path) -> bool:
     if not lines:
         return False
     fields = lines[0].split()
+    if len(fields) < 4:
+        return False
     return fields[1:4] == [str(N_CHANNELS), str(FS), str(N_SAMPLES)]
 
 
 def find_problems(raw_dir: Path) -> pd.DataFrame:
-    """One row per problem: session, participant, gesture, trial, stem, problem."""
+    """One row per problem: session, participant, gesture, trial, stem, problem. Raise if raw_dir is not a folder."""
+    if not raw_dir.is_dir():
+        raise FileNotFoundError(f"raw data folder not found: {raw_dir}")
     records = expected_records()
     problems = []
     for session, participant, gesture, trial in records:
@@ -77,6 +81,6 @@ def missing_urls(problems: pd.DataFrame) -> list[str]:
     """Unique download URLs for every .hea/.dat that needs fetching again."""
     urls = []
     for stem, problem in zip(problems["stem"], problems["problem"]):
-         ext = PROBLEM_TO_EXT[problem]
-         urls.append(f"{BASE_URL}{stem}{ext}")
+        ext = PROBLEM_TO_EXT[problem]
+        urls.append(f"{BASE_URL}{stem}{ext}")
     return sorted(set(urls))
