@@ -1,6 +1,7 @@
 
+import itertools
 from pathlib import Path
-from semg_gesture_recognition.integrity import check_record, DAT_SIZE
+from semg_gesture_recognition.integrity import check_record,expected_records, DAT_SIZE
 
 
 def test_check_record(tmp_path: Path):
@@ -12,3 +13,11 @@ def test_check_record(tmp_path: Path):
 
     problems = check_record(tmp_path, stem)
     assert problems == [], f"Expected no problems, but got: {problems}"
+
+
+def test_expected_records():
+    records= expected_records()
+    assert len(records) == 15_351
+    assert records[0] == (1,1,1,1)
+    assert records[-1] == (3,43,17,7)
+    
