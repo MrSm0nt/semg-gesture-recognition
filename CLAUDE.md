@@ -26,6 +26,7 @@ The original notebooks fed the label column ("Etiquetas") into the scaler and PC
   - `reports/`, `features/`, `models/`, `results/`: generated output, next to the raw data, never inside it
   - Build these paths in `config.py`, not in each script.
 - Code and data stay separate: no data, Parquet, or `.env` files in git.
+- Never commit or paste private keys, passphrases or tokens. SSH keys stay in `~/.ssh/`, outside the repo.
 
 
 ## Dataset: GRABMyo 1.1.0 (PhysioNet)
@@ -38,7 +39,7 @@ The original notebooks fed the label column ("Etiquetas") into the scaler and PC
 - Gesture names: `MotionSequence.txt`, gestures 1-17 (17 = Rest)
 - `RECORDS` lists every record twice and its last line has no trailing newline. The loader must dedupe it, or discover records with `glob` instead of reading `RECORDS`.
 - `grabmyo_feature_extraction.m` is the dataset authors' MATLAB feature extraction. Use it as a reference to validate our Python features (no MATLAB license available, so port and compare).
-- Known gap: about 45 files (`.hea` and/or `.dat`) were not downloaded. `integrity.py` finds them and writes their URLs so they can be fetched with:
+- The local copy on the ENVY is complete (checked 2026-12-11: 0 problems). To check again: `uv run scripts/check_integrity.py`. It writes `problems.csv` and `missing_urls.txt` to `~/data/reports/integrity/`; if files are missing, fetch them from that folder with:
   `wget -c -x -nH --cut-dirs=3 -P ~/data/grabmyo -i missing_urls.txt`
   Test it with one URL first and confirm the file lands next to its siblings in the same `Session*/session*_participant*/` folder.
 
