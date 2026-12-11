@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import pandas as pd
+
 from semg_gesture_recognition.integrity import (
     BASE_URL,
     DAT_SIZE,
@@ -99,10 +100,9 @@ def test_missing_urls():
         columns=["stem", "problem"],
     )
     missing_urls_list = missing_urls(problems)
-    assert missing_urls_list == [BASE_URL], (
+    assert missing_urls_list == [f"{BASE_URL}{STEM}.dat", f"{BASE_URL}{STEM}.hea",f"{BASE_URL}{STEM2}.dat",f"{BASE_URL}{STEM2}.hea"], (
         f"Expected missing URLs list, but got: {missing_urls_list}"
     )
-
 
 def test_record_stem():
     """Test that the function correctly identifies a record with an incorrect stem."""
