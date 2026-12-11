@@ -1,12 +1,14 @@
 from pathlib import Path
 
 import pandas as pd
+import pytest
 
 from semg_gesture_recognition.integrity import (
     BASE_URL,
     DAT_SIZE,
     check_record,
     expected_records,
+    find_problems,
     missing_urls,
     record_stem,
 )
@@ -100,15 +102,34 @@ def test_missing_urls():
         columns=["stem", "problem"],
     )
     missing_urls_list = missing_urls(problems)
-    assert missing_urls_list == [f"{BASE_URL}{STEM}.dat", f"{BASE_URL}{STEM}.hea",f"{BASE_URL}{STEM2}.dat",f"{BASE_URL}{STEM2}.hea"], (
-        f"Expected missing URLs list, but got: {missing_urls_list}"
-    )
+    assert missing_urls_list == [
+        f"{BASE_URL}{STEM}.dat",
+        f"{BASE_URL}{STEM}.hea",
+        f"{BASE_URL}{STEM2}.dat",
+        f"{BASE_URL}{STEM2}.hea",
+    ], f"Expected missing URLs list, but got: {missing_urls_list}"
+
 
 def test_record_stem():
-    """Test that the function correctly identifies a record with an incorrect stem."""
+    """(1, 1, 1, 1) builds the exact relative path of the first record."""
     test_stem = record_stem(1, 1, 1, 1)
     assert test_stem == STEM, f"Expected stem {STEM}, but got: {test_stem}"
 
 
-def test_problem_identification(tmp_path: Path):
-    """Test that the function correctly identifies problems in the raw data directory."""
+def test_find_problems_missing_dir(tmp_path: Path):
+    """A raw_dir that doesn't exist raises FileNotFoundError naming the path."""
+    missing_path = tmp_path / "nonexistent_dir"
+    with pytest.raises(FileNotFoundError, match="nonexistent_dir"):
+        find_problems(missing_path)
+
+
+def test_find_problems_one_good_record(tmp_path: Path):
+    """Only the record on disk is clean; every other record is missing both files."""
+    make_record(tmp_path)
+
+    problems = find_problems(tmp_path)
+
+    assert STEM not in set(problems["stem"])
+    # 15,350 records x 2 files
+    assert len(problems) == (len(expected_records()) - 1) * 2
+    assert set(problems["problem"]) == {"missing_hea", "missing_dat"}
