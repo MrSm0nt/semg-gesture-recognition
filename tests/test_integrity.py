@@ -1,10 +1,14 @@
-from matplotlib.pyplot import stem
-
-import pandas as pd
-
 from pathlib import Path
 
-from semg_gesture_recognition.integrity import DAT_SIZE, check_record, expected_records ,record_stem, missing_urls
+import pandas as pd
+from semg_gesture_recognition.integrity import (
+    BASE_URL,
+    DAT_SIZE,
+    check_record,
+    expected_records,
+    missing_urls,
+    record_stem,
+)
 
 STEM = "Session1/session1_participant1/session1_participant1_gesture1_trial1"
 
@@ -38,7 +42,9 @@ def test_missing_hea(tmp_path: Path):
     hea_path.unlink()
 
     problems = check_record(tmp_path, STEM)
-    assert problems == ["missing_hea"], f"Expected missing .hea file problem, but got: {problems}"
+    assert problems == ["missing_hea"], (
+        f"Expected missing .hea file problem, but got: {problems}"
+    )
 
 
 def test_missing_dat(tmp_path: Path):
@@ -46,7 +52,9 @@ def test_missing_dat(tmp_path: Path):
     dat_path.unlink()
 
     problems = check_record(tmp_path, STEM)
-    assert problems == ["missing_dat"], f"Expected missing .dat file problem, but got: {problems}"
+    assert problems == ["missing_dat"], (
+        f"Expected missing .dat file problem, but got: {problems}"
+    )
 
 
 def test_short_header(tmp_path: Path):
@@ -54,7 +62,9 @@ def test_short_header(tmp_path: Path):
     hea_path.write_text(f"{Path(STEM).name} 32 2048\n")  # missing n_samples
 
     problems = check_record(tmp_path, STEM)
-    assert problems == ["bad_header"], f"Expected short header problem, but got: {problems}"
+    assert problems == ["bad_header"], (
+        f"Expected short header problem, but got: {problems}"
+    )
 
 
 def test_wrong_size(tmp_path: Path):
@@ -62,18 +72,43 @@ def test_wrong_size(tmp_path: Path):
     dat_path.write_bytes(b"\x00" * (DAT_SIZE - 1))
 
     problems = check_record(tmp_path, STEM)
-    assert problems == ["wrong_size"], f"Expected wrong size problem, but got: {problems}"
+    assert problems == ["wrong_size"], (
+        f"Expected wrong size problem, but got: {problems}"
+    )
 
-def test_missing_urls(tmp_path: Path):
+
+def test_empty_urls():
+    """Test that the function correctly identifies empty URLs in the .hea file."""
+    problems_df = pd.DataFrame(columns=["stem", "problem"])
+    missing_urls_list = missing_urls(problems_df)
+    assert missing_urls_list == [], f"Expected empty list, but got: {missing_urls_list}"
+
+
+def test_missing_urls():
     """Test that the function correctly identifies missing URLs in the .hea file."""
-    problems_df=pd.DataFrame(columns=["stem","problem"])
-    missing_urls_list=missing_urls(problems_df)
-    assert missing_urls_list==[], f"Expected empty list, but got: {missing_urls_list}"
-   
+    STEM2 = "Session1/session1_participant1/session1_participant1_gesture1_trial2"
 
-def test_record_stem(tmp_path: Path):
+    problems = pd.DataFrame(
+        [
+            (STEM, "missing_hea"),
+            (STEM, "missing_dat"),  # both files gone for the same record
+            (STEM2, "bad_header"),
+            (STEM2, "wrong_size"),
+            (STEM2, "wrong_size"),  # same row twice → should give one URL
+        ],
+        columns=["stem", "problem"],
+    )
+    missing_urls_list = missing_urls(problems)
+    assert missing_urls_list == [BASE_URL], (
+        f"Expected missing URLs list, but got: {missing_urls_list}"
+    )
+
+
+def test_record_stem():
     """Test that the function correctly identifies a record with an incorrect stem."""
-    test_stem=record_stem(1, 1, 1, 1)
+    test_stem = record_stem(1, 1, 1, 1)
     assert test_stem == STEM, f"Expected stem {STEM}, but got: {test_stem}"
-    
 
+
+def test_problem_identification(tmp_path: Path):
+    """Test that the function correctly identifies problems in the raw data directory."""
