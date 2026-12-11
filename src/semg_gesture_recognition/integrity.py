@@ -1,10 +1,9 @@
 """Check that every GRABMyo record is on disk and complete."""
 
-from pathlib import Path
 import itertools
+from pathlib import Path
 
 import pandas as pd
-
 
 BASE_URL = "https://physionet.org/files/grabmyo/1.1.0/"
 PROBLEM_TO_EXT = {
