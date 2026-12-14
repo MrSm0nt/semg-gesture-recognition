@@ -59,7 +59,7 @@ def load_signal_reading(
     record= wfdb.read_record(record_path, layout="uniform")
     signal = record.signals.values
     if signal.shape != (N_SAMPLES, N_CHANNELS): # type: ignore
-        raise ValueError(f"expected shape {(N_SAMPLES, N_CHANNELS)}, got {signal.shape}: {record_path}")
+        raise ValueError(f"expected shape {(N_SAMPLES, N_CHANNELS)}, got {signal.shape}: {record_path}") # type: ignore
 
     signals_meta = record.metadata.signals
     if signals_meta is None:
