@@ -8,6 +8,7 @@ from semg_gesture_recognition.integrity import FS, N_CHANNELS, N_SAMPLES, record
 from semg_gesture_recognition.loader import SignalReading, load_signal_reading
 
 
+
 def make_record(raw_dir: Path, session: int, participant: int, gesture: int, trial: int) -> tuple[Path, Path]:
     """Write a valid .hea and .dat for the given parameters under raw_dir; return (hea_path, dat_path)."""
     stem = record_stem(session, participant, gesture, trial)
@@ -22,8 +23,8 @@ def make_record(raw_dir: Path, session: int, participant: int, gesture: int, tri
     digital = np.tile(np.arange(N_CHANNELS, dtype="<i2") * 100, (N_SAMPLES, 1))
     dat_path.write_bytes(digital.tobytes())
     return hea_path, dat_path
-@pytest.fixture
 
+@pytest.fixture
 
 def reading(tmp_path:Path) -> SignalReading:
     make_record(tmp_path, 1, 2, 3, 4)
@@ -40,4 +41,19 @@ def test_channel_name(reading:SignalReading):
     assert reading.channel_names==expected
 
 def test_ids(reading:SignalReading):
-    assert reading.session==
+    assert reading.session==1
+    assert reading.participant==2
+    assert reading.gesture==3
+    assert reading.trial==4
+
+
+def test_sample_rate(tmp_path:Path):
+    bad_fs=4096
+    hea_path, _ = make_record(tmp_path,1,2,3,4)
+    hea_string=hea_path.read_text()
+    bad_hea=hea_string.replace(f"{FS}",f"{bad_fs}")
+    hea_path.write_text(bad_hea)
+    
+    with pytest.raises(ValueError,match=f"expected {FS} Hz, got {bad_fs}"):
+        load_signal_reading(tmp_path, 1, 2, 3, 4)
+        
