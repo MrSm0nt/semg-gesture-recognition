@@ -2,7 +2,7 @@
 
 Status log for the rebuild. Newest first. Conventions and rules live in `CLAUDE.md`; this file is only "where are we and what's next".
 
-## Current focus: `loader.py` (2026-12-11)
+## Current focus: tests for `loader.py` (2026-12-14)
 
 ### Done
 - ENVY: key-only SSH, VS Code Remote-SSH, tmux, uv 0.13, Python 3.14
@@ -19,17 +19,29 @@ Status log for the rebuild. Newest first. Conventions and rules live in `CLAUDE.
 - `tests/test_integrity.py` (2026-12-11), 11 tests passing: complete record, expected records (15,351), each `check_record()` problem, `record_stem()`, `missing_urls()` (including an empty DataFrame), `find_problems()` on a missing folder and on one good record. Helper `make_record(raw_dir, stem)` writes a valid record in `tmp_path`; each failure test breaks one thing. Fake headers use the file name only (`Path(stem).name`), like real ones.
 - `scripts/check_integrity.py` (`4b57367`, 2026-12-11): writes `problems.csv` and `missing_urls.txt` to `~/data/reports/integrity/`, then prints a summary.
 - Missing files fetched (2026-12-11): the first real run found 45 (all `missing_hea` or `missing_dat`). After downloading them, the check reports 0 problems. It covers presence, size and the first header line, not checksums.
+- `loader.py` (`c1156d0`): `SignalReading` (frozen dataclass: ids, signal in mV, channel names, fs) and `load_signal_reading(raw_dir, session, participant, gesture, trial)`. It builds the path with `record_stem()` and raises `ValueError` on a wrong shape, wrong sampling rate or unnamed channel. Loads a real record correctly (session 1, participant 1, gesture 1, trial 1).
+- `tests/test_loader.py` (`e06af3b`, in progress), 5 tests passing, valid record only: shape, mV conversion, channel names, ids, fs. Full suite: 16 passing.
+- Channel layout checked in all 15,351 headers (2026-12-14): identical everywhere, `U1`-`U4` unused. Details in `CLAUDE.md`.
 - VS Code: interpreter set to `.venv` (`.vscode/settings.json`, gitignored) so Pylance resolves the package imports.
 
 ### Next
-1. `loader.py` for one participant with `wfdb`. Decide first how it finds records: `glob` or `expected_records()`.
-2. Copy the original thesis notebooks into `archive/`; find the cell where `Etiquetas` goes into the scaler/PCA (quote it in the README)
-3. Time approximate entropy / Lyapunov on one participant
+1. Finish `tests/test_loader.py`:
+   - Failure cases, using `pytest.raises(..., match=...)`: wrong sampling rate (start here), wrong shape, unnamed channel, missing `.hea`/`.dat`
+   - Stronger fake signal: nonzero baseline, different gain per channel, values that change over time (now the baseline is always 0, the gain always 1000 and every row identical)
+   - Optional: one real record, skipped when the data isn't available
+2. Fix the `load_signal_reading()` docstring: `raw_dir` is missing, and `signal`, `channel_names` and `fs` aren't arguments.
+3. Load all records of one participant. Decide first how to find them: `glob` or `expected_records()`.
+4. Copy the original thesis notebooks into `archive/`; find the cell where `Etiquetas` goes into the scaler/PCA (quote it in the README)
+5. Time approximate entropy / Lyapunov on one participant
 
 ### Git
 - `integrity-tests` (`4b57367`) was fast-forwarded into `main` on 2026-12-11; the branch can be deleted once `main` is pushed.
 - Pushing from the ENVY needs the key unlocked first: `eval "$(ssh-agent -s)" && ssh-add ~/.ssh/id_ed25519_github` (key has a passphrase).
 - Old remote branch `origin/integrity-check` (`88322e2`) diverged and is unmerged; delete once confirmed unneeded.
+
+### Open questions for `loader.py`
+- `NaN` samples: the loader returns them without complaint (tested with a fake record). Raise an error, or let preprocessing decide? The one real record checked has none; the rest haven't been scanned.
+- Where to drop `U1`-`U4`: in the loader or in preprocessing? The loader currently returns all 32 channels.
 
 ### Open questions for `integrity.py`
 - `header_ok()` could also check that `fields[0]` matches the record name. Real headers use only the file name (`session1_participant1_gesture1_trial1`), not the full stem, (the test helper already writes it that way).

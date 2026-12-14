@@ -34,8 +34,11 @@ The original notebooks fed the label column ("Etiquetas") into the scaler and PC
 - Layout: `Session{1-3}/session{s}_participant{p}/session{s}_participant{p}_gesture{g}_trial{t}.{hea,dat}`
 - 43 participants x 3 sessions x 17 gestures x 7 trials = **15,351 records**
 - WFDB, format 16, **32 channels, 2048 Hz, 10,240 samples (5 s)**; every complete `.dat` is 655,360 bytes
-- Channel names in the headers: `F*` = forearm, `W*` = wrist. Confirm from the headers which channels are unused before using them.
-- This project uses forearm + wrist channels.
+- Channel names, in order, identical in all 15,351 headers (checked 2026-12-14): `F1`-`F16`, `U1`, `W1`-`W6`, `U2`, `U3`, `W7`-`W12`, `U4`
+  - `F*` = forearm (16), `W*` = wrist (12), `U*` = unused (4; the authors' `grabmyo_convert_wfdb_to_mat.py` drops the same positions)
+- This project uses forearm + wrist channels: 28 of the 32. Select them by name, never by position.
+- Gain and baseline differ per channel in the headers. `wfdb` converts to mV.
+- In format 16, the raw value `-32768` means "invalid sample"; `wfdb` returns it as `NaN`.
 - Gesture names: `MotionSequence.txt`, gestures 1-17 (17 = Rest)
 - `RECORDS` lists every record twice and its last line has no trailing newline. The loader must dedupe it, or discover records with `glob` instead of reading `RECORDS`.
 - `grabmyo_feature_extraction.m` is the dataset authors' MATLAB feature extraction. Use it as a reference to validate our Python features (no MATLAB license available, so port and compare).
