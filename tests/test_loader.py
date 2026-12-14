@@ -56,4 +56,19 @@ def test_sample_rate(tmp_path:Path):
     
     with pytest.raises(ValueError,match=f"expected {FS} Hz, got {bad_fs}"):
         load_signal_reading(tmp_path, 1, 2, 3, 4)
+
+
+def test_wrong_shape(tmp_path:Path):
+    bad_samples=5000
+    hea_path, _ = make_record(tmp_path,1,2,3,4)
+    hea_string=hea_path.read_text()
+    bad_hea=hea_string.replace(f" {N_SAMPLES}",f" {bad_samples}")
+    hea_path.write_text(bad_hea)
+    
+    with pytest.raises(ValueError,match="expected shape"):
+        load_signal_reading(tmp_path, 1, 2, 3, 4)
+
+    
+def test_fs(reading:SignalReading):
+    assert reading.fs==FS
         
