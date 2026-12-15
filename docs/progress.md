@@ -20,14 +20,14 @@ Status log for the rebuild. Newest first. Conventions and rules live in `CLAUDE.
 - `scripts/check_integrity.py` (`4b57367`, 2026-12-11): writes `problems.csv` and `missing_urls.txt` to `~/data/reports/integrity/`, then prints a summary.
 - Missing files fetched (2026-12-11): the first real run found 45 (all `missing_hea` or `missing_dat`). After downloading them, the check reports 0 problems. It covers presence, size and the first header line, not checksums.
 - `loader.py` (`c1156d0`): `SignalReading` (frozen dataclass: ids, signal in mV, channel names, fs) and `load_signal_reading(raw_dir, session, participant, gesture, trial)`. It builds the path with `record_stem()` and raises `ValueError` on a wrong shape, wrong sampling rate or unnamed channel. Loads a real record correctly (session 1, participant 1, gesture 1, trial 1).
-- `tests/test_loader.py` (`e06af3b`, in progress), 5 tests passing, valid record only: shape, mV conversion, channel names, ids, fs. Full suite: 16 passing.
+- `tests/test_loader.py` (in progress, 2026-12-14), 7 tests passing. Valid record: shape, mV conversion, channel names, ids, fs. Broken header: wrong sampling rate, wrong shape (both confirmed to fail when the loader's check is turned off). Full suite: 18 passing.
 - Channel layout checked in all 15,351 headers (2026-12-14): identical everywhere, `U1`-`U4` unused. Details in `CLAUDE.md`.
 - VS Code: interpreter set to `.venv` (`.vscode/settings.json`, gitignored) so Pylance resolves the package imports.
 
 ### Next
 1. Finish `tests/test_loader.py`:
-   - Failure cases, using `pytest.raises(..., match=...)`: wrong sampling rate (start here), wrong shape, unnamed channel, missing `.hea`/`.dat`
-   - Stronger fake signal: nonzero baseline, different gain per channel, values that change over time (now the baseline is always 0, the gain always 1000 and every row identical)
+   - Stronger fake signal (start here): nonzero baseline, different gain per channel, values that change over time (now the baseline is always 0, the gain always 1000 and every row identical)
+   - Lower priority: unnamed channel, missing `.hea`/`.dat`
    - Optional: one real record, skipped when the data isn't available
 2. Fix the `load_signal_reading()` docstring: `raw_dir` is missing, and `signal`, `channel_names` and `fs` aren't arguments.
 3. Load all records of one participant. Decide first how to find them: `glob` or `expected_records()`.
