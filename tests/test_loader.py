@@ -81,3 +81,22 @@ def test_wrong_shape(tmp_path:Path):
 def test_fs(reading:SignalReading):
     assert reading.fs==FS
         
+
+def test_unnamed_channel(tmp_path: Path):
+    hea_path, _ = make_record(tmp_path, 1, 2, 3, 4)
+    hea_string = hea_path.read_text()
+    bad_hea = hea_string.replace(" CH7\n", "\n")
+    hea_path.write_text(bad_hea)
+
+    with pytest.raises(ValueError, match="channel without a name"):
+        load_signal_reading(tmp_path, 1, 2, 3, 4)
+
+
+@pytest.mark.parametrize("ext", [".hea", ".dat"])
+def test_missing_file(tmp_path: Path, ext: str):
+    hea_path, dat_path = make_record(tmp_path, 1, 2, 3, 4)
+    missing = hea_path if ext == ".hea" else dat_path
+    missing.unlink()
+
+    with pytest.raises(FileNotFoundError):
+        load_signal_reading(tmp_path, 1, 2, 3, 4)
