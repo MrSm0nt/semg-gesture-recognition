@@ -5,8 +5,22 @@ import numpy as np
 import pytest
 
 from semg_gesture_recognition.integrity import FS, N_CHANNELS, N_SAMPLES, record_stem
-from semg_gesture_recognition.loader import SignalReading, load_signal_reading
+from semg_gesture_recognition.loader import (
+    USED_CHANNELS,
+    SignalReading,
+    load_signal_reading,
+)
 
+# Real GRABMyo header order (see CLAUDE.md). Typed out on purpose, independent of the loader.
+HEADER_CHANNELS = (
+    "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8",
+    "F9", "F10", "F11", "F12", "F13", "F14", "F15", "F16",
+    "U1",
+    "W1", "W2", "W3", "W4", "W5", "W6",
+    "U2", "U3",
+    "W7", "W8", "W9", "W10", "W11", "W12",
+    "U4",
+)
 
 def fake_signal()-> tuple[np.ndarray,np.ndarray,np.ndarray]:
     t=np.arange(N_SAMPLES)[:,None]
@@ -27,10 +41,11 @@ def make_record(raw_dir: Path, session: int, participant: int, gesture: int, tri
     lines = [f"{name} {N_CHANNELS} {FS} {N_SAMPLES}"]
     record_gains,record_baselines,record_digital=fake_signal()
     for i in range(N_CHANNELS):
-        lines.append(f"{name}.dat 16 {record_gains[i]}({record_baselines[i]})/mV 16 0 0 0 0 CH{i}")
+        lines.append(f"{name}.dat 16 {record_gains[i]}({record_baselines[i]})/mV 16 0 0 0 0 {HEADER_CHANNELS[i]}")
     hea_path.write_text("\n".join(lines) + "\n")
     dat_path.write_bytes(record_digital.tobytes())
     return hea_path, dat_path
+
 @pytest.fixture
 
 def reading(tmp_path:Path) -> SignalReading:
@@ -38,15 +53,16 @@ def reading(tmp_path:Path) -> SignalReading:
     return load_signal_reading(tmp_path, 1, 2, 3, 4)
 
 def test_correct_shape(reading:SignalReading):
-    assert reading.signal.shape == (N_SAMPLES, N_CHANNELS)
+    assert reading.signal.shape == (N_SAMPLES, len(USED_CHANNELS))
 
 def test_signal_in_mV(reading:SignalReading):
+    positions = [HEADER_CHANNELS.index(ch) for ch in USED_CHANNELS]
     record_gains,record_baselines,record_digital=fake_signal()
     expected= (record_digital-record_baselines)/record_gains
-    np.testing.assert_allclose (reading.signal,expected)
+    np.testing.assert_allclose(reading.signal, expected[:, positions])
 
 def test_channel_name(reading:SignalReading):
-    expected=tuple(f"CH{i}" for i in range(N_CHANNELS))
+    expected=tuple(ch for ch  in HEADER_CHANNELS if  not ch.startswith("U"))
     assert reading.channel_names==expected
 
 def test_ids(reading:SignalReading):
@@ -85,10 +101,10 @@ def test_fs(reading:SignalReading):
 def test_unnamed_channel(tmp_path: Path):
     hea_path, _ = make_record(tmp_path, 1, 2, 3, 4)
     hea_string = hea_path.read_text()
-    bad_hea = hea_string.replace(" CH7\n", "\n")
+    bad_hea = hea_string.replace(" F8\n", "\n")
     hea_path.write_text(bad_hea)
 
-    with pytest.raises(ValueError, match="channel without a name"):
+    with pytest.raises(ValueError, match="Unknown channel name"):
         load_signal_reading(tmp_path, 1, 2, 3, 4)
 
 
