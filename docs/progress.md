@@ -38,7 +38,12 @@ Status log for the rebuild. Newest first. Conventions and rules live in `CLAUDE.
 
 ### Next
 1. Optional quick check: temporarily swap the loader's order (`W_CHANNELS + F_CHANNELS`) and confirm `test_signal_in_mV` and `test_channel_name` fail; then undo.
-2. NaN scan: count records with `NaN` in the 28 used channels, across all records, before deciding how the loader handles them.
+2. NaN scan: count `NaN` per channel in the 28 used channels, across all records, before deciding how the loader handles them. Plan:
+   - **Loader test first** (`test_loader.py`), same pattern as `test_unnamed_channel`: `make_record()`, then take `digital` from `fake_signal()`, set rows 100-109 of file column 5 (`F6`) to `-32768` (format 16's "invalid sample"; fits in `int16`), write it back to the `.dat`. Check `np.isnan(...)` is True on exactly that block (`.all()`) and that the whole signal has exactly 10 NaNs (`.sum()`). `F6` is column 5 in both the file and the output, since F channels come before any U.
+   - Bonus loader test: inject into file column 16 (`U1`); the output must have 0 NaNs (proves U channels aren't read).
+   - `src/semg_gesture_recognition/quality.py`: a function that takes a `SignalReading` and returns the NaN count per channel. Not in `integrity.py`: it would need the loader, and the loader imports from `integrity` (circular import); also `integrity` checks files, not signal contents.
+   - `tests/test_quality.py`: build a `SignalReading` directly from a small array with `np.nan` where you choose; no file needed.
+   - `scripts/scan_nans.py` (like `check_integrity.py`): `expected_records()` → load → count → CSV in `reports/nan_scan/`, one row per record: 4 ids + 28 counts. Time it on one participant (357 records) first and multiply by 43 to decide whether it needs `tmux`.
 3. Load all records of one participant (357): loop over `expected_records()` filtered by participant, as a generator (one record at a time).
 4. Copy the original thesis notebooks into `archive/`; find the cell where `Etiquetas` goes into the scaler/PCA (quote it in the README)
 5. Time approximate entropy / Lyapunov on one participant
@@ -55,7 +60,7 @@ Status log for the rebuild. Newest first. Conventions and rules live in `CLAUDE.
 - Old remote branch `origin/integrity-check` (`88322e2`) diverged and is unmerged; delete once confirmed unneeded.
 
 ### Open questions for `loader.py`
-- `NaN` samples: the loader returns them without complaint (tested with a fake record). Leaning towards raising in the loader, but run the NaN scan first (Next, 3): one raised error would stop a full overnight run. Options: a specific error the participant loop can catch and log, or stop.
+- `NaN` samples: the loader returns them without complaint (tested with a fake record). Leaning towards raising in the loader, but run the NaN scan first (Next, 2): one raised error would stop a full overnight run. Options: a specific error the participant loop can catch and log, or stop.
 
 ### Open questions for `integrity.py`
 - `header_ok()` could also check that `fields[0]` matches the record name. Real headers use only the file name (`session1_participant1_gesture1_trial1`), not the full stem, (the test helper already writes it that way).
