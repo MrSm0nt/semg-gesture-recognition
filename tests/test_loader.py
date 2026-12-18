@@ -116,3 +116,16 @@ def test_missing_file(tmp_path: Path, ext: str):
 
     with pytest.raises(FileNotFoundError):
         load_signal_reading(tmp_path, 1, 2, 3, 4)
+
+
+def test_invalid_samples_are_nan(tmp_path: Path):
+    """-32768 in the .dat (format 16's "invalid sample") comes out as NaN, and nothing else does."""
+    _, dat_path = make_record(tmp_path, 1, 2, 3, 4)
+    digital = fake_signal()[2]
+    digital[100:110, 5] = -32768  # 10 samples of F6 (column 5 in the file and in the output)
+    dat_path.write_bytes(digital.tobytes())
+
+    reading = load_signal_reading(tmp_path, 1, 2, 3, 4)
+
+    assert np.isnan(reading.signal[100:110, 5]).all()
+    assert np.isnan(reading.signal).sum() == 10
