@@ -2,7 +2,7 @@
 
 Status log for the rebuild. Newest first. Conventions and rules live in `CLAUDE.md`; this file is only "where are we and what's next".
 
-## Current focus: NaN scan, then load one participant (2026-12-17)
+## Current focus: NaN scan, then load one participant (2026-12-18)
 
 ### Done
 - ENVY: key-only SSH, VS Code Remote-SSH, tmux, uv 0.13, Python 3.14
@@ -35,14 +35,14 @@ Status log for the rebuild. Newest first. Conventions and rules live in `CLAUDE.
   - `test_signal_in_mV`: the expected values have all 32 file columns; `positions = [HEADER_CHANNELS.index(ch) for ch in USED_CHANNELS]` picks the file column of each output channel, then compares with `expected[:, positions]`. Every fake channel has different values, so this proves each output column holds the right channel's data.
 - Channel layout checked in all 15,351 headers (2026-12-14): identical everywhere, `U1`-`U4` unused. Details in `CLAUDE.md`.
 - VS Code: interpreter set to `.venv` (`.vscode/settings.json`, gitignored) so Pylance resolves the package imports.
+- `quality.py` (`cee1bee`, 2026-12-18): `count_nans(reading)` returns the NaN count per channel, shape `(n_channels,)`, in `channel_names` order. It only counts; writing the CSV is the scan script's job. Separate from `integrity.py`: it needs the loader, which imports from `integrity` (circular import), and `integrity` checks files, not signal contents.
+- `tests/test_quality.py` (`cee1bee`, 2026-12-18), 1 test: a hand-built 4 x 3 `SignalReading` with 2, 0 and 1 NaNs per column (confirmed to fail with `axis=1`).
+- `test_invalid_samples_are_nan` in `tests/test_loader.py` (`499360d`, 2026-12-18): writes `-32768` to 10 samples of `F6` in the `.dat`; the loader must return NaN on exactly those 10. Confirmed to fail on two broken loaders: one that turns NaN into 0, one that spreads NaN to all 28 channels. Full suite: 23 passing.
 
 ### Next
 1. Optional quick check: temporarily swap the loader's order (`W_CHANNELS + F_CHANNELS`) and confirm `test_signal_in_mV` and `test_channel_name` fail; then undo.
-2. NaN scan: count `NaN` per channel in the 28 used channels, across all records, before deciding how the loader handles them. Plan:
-   - **Loader test first** (`test_loader.py`), same pattern as `test_unnamed_channel`: `make_record()`, then take `digital` from `fake_signal()`, set rows 100-109 of file column 5 (`F6`) to `-32768` (format 16's "invalid sample"; fits in `int16`), write it back to the `.dat`. Check `np.isnan(...)` is True on exactly that block (`.all()`) and that the whole signal has exactly 10 NaNs (`.sum()`). `F6` is column 5 in both the file and the output, since F channels come before any U.
-   - Bonus loader test: inject into file column 16 (`U1`); the output must have 0 NaNs (proves U channels aren't read).
-   - `src/semg_gesture_recognition/quality.py`: a function that takes a `SignalReading` and returns the NaN count per channel. Not in `integrity.py`: it would need the loader, and the loader imports from `integrity` (circular import); also `integrity` checks files, not signal contents.
-   - `tests/test_quality.py`: build a `SignalReading` directly from a small array with `np.nan` where you choose; no file needed.
+2. NaN scan: count `NaN` per channel in the 28 used channels, across all records, before deciding how the loader handles them. `count_nans()` and its test are done; left:
+   - Loader test `test_unused_channels_are_not_read`: same as `test_invalid_samples_are_nan`, but inject into file column 16 (`U1`); the output must have 0 NaNs (proves U channels aren't read).
    - `scripts/scan_nans.py` (like `check_integrity.py`): `expected_records()` → load → count → CSV in `reports/nan_scan/`, one row per record: 4 ids + 28 counts. Time it on one participant (357 records) first and multiply by 43 to decide whether it needs `tmux`.
 3. Load all records of one participant (357): loop over `expected_records()` filtered by participant, as a generator (one record at a time).
 4. Copy the original thesis notebooks into `archive/`; find the cell where `Etiquetas` goes into the scaler/PCA (quote it in the README)
